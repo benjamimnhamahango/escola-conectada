@@ -18,10 +18,12 @@
             box-shadow: var(--shadow);
             flex-wrap: wrap;
         }
+
         .turma-selector label {
             font-weight: 600;
             font-size: 14px;
         }
+
         .turma-selector select {
             padding: 10px 14px;
             border: 2px solid var(--gray-200);
@@ -31,10 +33,12 @@
             min-width: 250px;
             background: var(--white);
         }
+
         .turma-selector select:focus {
             outline: none;
             border-color: var(--primary);
         }
+
         .turma-info {
             display: flex;
             gap: 16px;
@@ -44,24 +48,29 @@
             font-size: 13px;
             color: var(--gray-500);
         }
+
         .turma-info .badge {
             font-size: 12px;
         }
+
         .empty-msg {
             text-align: center;
             padding: 40px 20px;
             color: var(--gray-400);
             font-size: 14px;
         }
+
         .empty-msg .icon {
             font-size: 48px;
             margin-bottom: 12px;
         }
+
         .nota-input-group {
             display: flex;
             gap: 4px;
             align-items: center;
         }
+
         .nota-input-group input {
             width: 60px;
             padding: 6px 8px;
@@ -71,17 +80,26 @@
             font-family: 'Poppins', sans-serif;
             font-size: 13px;
         }
+
         .nota-input-group input:focus {
             outline: none;
             border-color: var(--primary);
             box-shadow: 0 0 0 3px rgba(26, 42, 108, 0.1);
         }
+
         .media-cell {
             font-weight: 700;
             font-size: 16px;
         }
-        .media-boa { color: var(--success); }
-        .media-fraca { color: var(--danger); }
+
+        .media-boa {
+            color: var(--success);
+        }
+
+        .media-fraca {
+            color: var(--danger);
+        }
+
         .aviso-turma {
             padding: 16px 20px;
             background: #fef3c7;
@@ -91,6 +109,7 @@
             font-size: 14px;
             color: #92400e;
         }
+
         .badge-presente {
             background: #dcfce7;
             color: #166534;
@@ -99,6 +118,7 @@
             font-size: 12px;
             font-weight: 600;
         }
+
         .badge-falta {
             background: #fee2e2;
             color: #991b1b;
@@ -107,6 +127,7 @@
             font-size: 12px;
             font-weight: 600;
         }
+
         .badge-entregue {
             background: #dcfce7;
             color: #166534;
@@ -115,6 +136,7 @@
             font-size: 12px;
             font-weight: 600;
         }
+
         .badge-pendente {
             background: #fef3c7;
             color: #92400e;
@@ -123,17 +145,24 @@
             font-size: 12px;
             font-weight: 600;
         }
+
         .modal-overlay {
             display: none;
             position: fixed;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
-            background: rgba(0,0,0,0.5);
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
             z-index: 999;
             align-items: center;
             justify-content: center;
         }
-        .modal-overlay.active { display: flex; }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
         .modal {
             background: white;
             border-radius: var(--radius-lg);
@@ -144,6 +173,7 @@
             overflow-y: auto;
             box-shadow: var(--shadow-xl);
         }
+
         .modal-header {
             display: flex;
             justify-content: space-between;
@@ -152,7 +182,11 @@
             padding-bottom: 12px;
             border-bottom: 2px solid var(--gray-100);
         }
-        .modal-header h3 { margin: 0; }
+
+        .modal-header h3 {
+            margin: 0;
+        }
+
         .modal-close {
             background: none;
             border: none;
@@ -160,7 +194,11 @@
             cursor: pointer;
             color: var(--gray-400);
         }
-        .modal-close:hover { color: var(--gray-600); }
+
+        .modal-close:hover {
+            color: var(--gray-600);
+        }
+
         .entrega-nota-input {
             width: 60px;
             padding: 4px 6px;
@@ -169,6 +207,7 @@
             text-align: center;
             font-size: 13px;
         }
+
         .entrega-comentario-input {
             width: 100%;
             padding: 4px 6px;
@@ -176,6 +215,7 @@
             border-radius: 4px;
             font-size: 13px;
         }
+
         .btn-sm {
             padding: 4px 10px;
             font-size: 12px;
@@ -191,11 +231,24 @@
             <div class="logo">
                 <div class="logo-icon">📚</div>
                 <div class="logo-text">
-                    Escola Modelo
+                    Escola Conectada
                     <small>Plataforma de Gestão</small>
                 </div>
             </div>
             <div class="header-actions">
+                <!-- 🔔 SINO DE NOTIFICAÇÕES -->
+                <div class="notif-wrapper" onclick="toggleNotificacoes(event)">
+                    <span style="font-size: 20px;">🔔</span>
+                    <span class="notif-badge" id="notifBadge">0</span>
+                    <div class="notif-dropdown" id="notifDropdown">
+                        <div class="notif-header">
+                            <span>Notificações</span>
+                            <span onclick="marcarTodasLidas(event)">Marcar todas como lidas</span>
+                        </div>
+                        <div id="listaNotificacoes"></div>
+                    </div>
+                </div>
+
                 <div class="user-info">
                     <div class="user-avatar">P</div>
                     <div>
@@ -322,13 +375,16 @@
                 <div class="card-header">
                     <h3 class="card-title">📅 Histórico de Presenças</h3>
                     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                        <select class="form-control" id="historicoDisciplina" style="width: auto; min-width: 180px;" onchange="carregarHistoricoPresencas()">
+                        <select class="form-control" id="historicoDisciplina" style="width: auto; min-width: 180px;"
+                            onchange="carregarHistoricoPresencas()">
                             <option value="">Todas as Disciplinas</option>
                         </select>
-                        <select class="form-control" id="historicoAluno" style="width: auto; min-width: 180px;" onchange="carregarHistoricoPresencas()">
+                        <select class="form-control" id="historicoAluno" style="width: auto; min-width: 180px;"
+                            onchange="carregarHistoricoPresencas()">
                             <option value="">Todos os Alunos</option>
                         </select>
-                        <select class="form-control" id="historicoMes" style="width: auto; min-width: 130px;" onchange="carregarHistoricoPresencas()">
+                        <select class="form-control" id="historicoMes" style="width: auto; min-width: 130px;"
+                            onchange="carregarHistoricoPresencas()">
                             <option value="">Todos os Meses</option>
                             <option value="01">Janeiro</option>
                             <option value="02">Fevereiro</option>
@@ -343,18 +399,21 @@
                             <option value="11">Novembro</option>
                             <option value="12">Dezembro</option>
                         </select>
-                        <button class="btn btn-success btn-sm" onclick="carregarHistoricoPresencas()">🔄 Atualizar</button>
+                        <button class="btn btn-success btn-sm" onclick="carregarHistoricoPresencas()">🔄
+                            Atualizar</button>
                     </div>
                 </div>
 
                 <!-- Estatísticas -->
-                <div id="historicoStats" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 16px; padding: 12px 16px; background: var(--gray-50); border-radius: var(--radius);">
+                <div id="historicoStats"
+                    style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 16px; padding: 12px 16px; background: var(--gray-50); border-radius: var(--radius);">
                     <div style="text-align: center;">
                         <div style="font-size: 20px; font-weight: 700; color: var(--primary);" id="histTotal">-</div>
                         <div style="font-size: 12px; color: var(--gray-500);">📊 Total</div>
                     </div>
                     <div style="text-align: center;">
-                        <div style="font-size: 20px; font-weight: 700; color: var(--success);" id="histPresencas">-</div>
+                        <div style="font-size: 20px; font-weight: 700; color: var(--success);" id="histPresencas">-
+                        </div>
                         <div style="font-size: 12px; color: var(--gray-500);">✅ Presenças</div>
                     </div>
                     <div style="text-align: center;">
@@ -362,7 +421,8 @@
                         <div style="font-size: 12px; color: var(--gray-500);">❌ Faltas</div>
                     </div>
                     <div style="text-align: center;">
-                        <div style="font-size: 20px; font-weight: 700; color: var(--secondary);" id="histPercentual">-</div>
+                        <div style="font-size: 20px; font-weight: 700; color: var(--secondary);" id="histPercentual">-
+                        </div>
                         <div style="font-size: 12px; color: var(--gray-500);">📈 Assiduidade</div>
                     </div>
                 </div>
@@ -405,7 +465,8 @@
                         </select>
                     </div>
                 </div>
-                <div style="padding: 12px 16px; font-size: 13px; color: var(--gray-600); background: var(--gray-50); border-radius: 8px; margin-bottom: 16px;">
+                <div
+                    style="padding: 12px 16px; font-size: 13px; color: var(--gray-600); background: var(--gray-50); border-radius: 8px; margin-bottom: 16px;">
                     💡 <strong>Fórmula da Média:</strong> (ACS1 × 30%) + (ACS2 × 30%) + (AT × 40%)
                 </div>
                 <div class="table-container">
@@ -451,7 +512,8 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label">Descrição</label>
-                        <textarea class="form-control" id="tpcDescricao" placeholder="Descreva a atividade..."></textarea>
+                        <textarea class="form-control" id="tpcDescricao"
+                            placeholder="Descreva a atividade..."></textarea>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Data de Entrega</label>
@@ -499,13 +561,13 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label">Assunto</label>
-                        <input type="text" class="form-control" id="mensagemAssunto"
-                            placeholder="Assunto da mensagem" required>
+                        <input type="text" class="form-control" id="mensagemAssunto" placeholder="Assunto da mensagem"
+                            required>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Conteúdo</label>
-                        <textarea class="form-control" id="mensagemConteudo"
-                            placeholder="Escreva sua mensagem..." required></textarea>
+                        <textarea class="form-control" id="mensagemConteudo" placeholder="Escreva sua mensagem..."
+                            required></textarea>
                     </div>
                     <button type="submit" class="btn btn-primary">📤 Enviar Mensagem</button>
                 </form>
@@ -527,9 +589,12 @@
                 <button class="modal-close" onclick="fecharModalEntregas()">&times;</button>
             </div>
 
-            <div id="modalTpcInfo" style="margin-bottom: 16px; padding: 12px 16px; background: var(--gray-50); border-radius: var(--radius);"></div>
+            <div id="modalTpcInfo"
+                style="margin-bottom: 16px; padding: 12px 16px; background: var(--gray-50); border-radius: var(--radius);">
+            </div>
 
-            <div id="modalStats" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px;"></div>
+            <div id="modalStats"
+                style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px;"></div>
 
             <div class="table-container">
                 <table>
@@ -544,7 +609,9 @@
                         </tr>
                     </thead>
                     <tbody id="entregasTable">
-                        <tr><td colspan="6" class="text-center">A carregar...</td></tr>
+                        <tr>
+                            <td colspan="6" class="text-center">A carregar...</td>
+                        </tr>
                     </tbody>
                 </table>
             </div>

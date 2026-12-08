@@ -67,12 +67,12 @@ async function apiRequest(endpoint, options = {}) {
 async function fazerLogin(email, senha) {
     try {
         console.log('🔐 Tentando login:', email);
-        
+
         const data = await apiRequest('/auth/login', {
             method: 'POST',
             body: JSON.stringify({ email, senha })
         });
-        
+
         console.log('✅ Login bem-sucedido:', data);
 
         token = data.token;
@@ -182,3 +182,102 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 });
+
+// ===== SISTEMA DE NOTIFICAÇÕES =====
+
+async function carregarNotificacoes() {
+    if (typeof token === 'undefined' || !token) return;
+
+    const badge = document.getElementById('notifBadge');
+    const lista = document.getElementById('listaNotificacoes');
+    if (!badge || !lista) return; // Sino não existe nesta página
+
+    try {
+        const res = await fetch(`${API_URL}/notificacoes`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) return;
+
+        const notificacoes = await res.json();
+        const naoLidas = notificacoes.filter(n => n.lida === 0 || n.lida === false).length;
+
+        if (naoLidas > 0) {
+            badge.textContent = naoLidas;
+            badge.style.display = 'block';
+        } else {
+            badge.style.display = 'none';
+        }
+
+        if (notificacoes.length === 0) {
+            lista.innerHTML = '<div class="notif-empty">📭 Nenhuma notificação</div>';
+            return;
+        }
+
+        lista.innerHTML = notificacoes.map(n => {
+            const dataF = new Date(n.criado_em).toLocaleString('pt-PT', {
+                day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+            });
+            const naoLida = (n.lida === 0 || n.lida === false);
+            return `
+                <div class="notif-item ${naoLida ? 'nao-lida' : ''}" onclick="lerNotificacao(${n.id}, event)">
+                    <h4>${n.titulo}</h4>
+                    <p>${n.mensagem}</p>
+                    <span class="data">${dataF}</span>
+                </div>
+            `;
+        }).join('');
+
+    } catch (error) {
+        console.error('Erro ao carregar notificações:', error);
+    }
+}
+
+function toggleNotificacoes(e) {
+    e.stopPropagation();
+    const dropdown = document.getElementById('notifDropdown');
+    if (dropdown) {
+        dropdown.style.display = (dropdown.style.display === 'block') ? 'none' : 'block';
+    }
+}
+
+async function lerNotificacao(id, e) {
+    if (e) e.stopPropagation();
+    try {
+        await fetch(`${API_URL}/notificacoes/${id}/lida`, {
+            method: 'PUT',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        carregarNotificacoes();
+    } catch (error) {
+        console.error('Erro ao marcar notificação:', error);
+    }
+}
+
+async function marcarTodasLidas(e) {
+    e.stopPropagation();
+    try {
+        await fetch(`${API_URL}/notificacoes/todas/lidas`, {
+            method: 'PUT',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        carregarNotificacoes();
+    } catch (error) {
+        console.error('Erro ao marcar todas:', error);
+    }
+}
+
+// Fechar dropdown ao clicar fora
+document.addEventListener('click', () => {
+    const dropdown = document.getElementById('notifDropdown');
+    if (dropdown) dropdown.style.display = 'none';
+});
+
+// Carregar ao abrir a página
+document.addEventListener('DOMContentLoaded', () => {
+    if (typeof token !== 'undefined' && token) carregarNotificacoes();
+});
+
+// Polling: verificar novas notificações a cada 30 segundos
+setInterval(() => {
+    if (typeof token !== 'undefined' && token) carregarNotificacoes();
+}, 30000);

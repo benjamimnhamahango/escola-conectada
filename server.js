@@ -9,6 +9,9 @@ const morgan = require('morgan');
 const path = require('path');
 const fs = require('fs');
 
+// ✅ IMPORTAR SERVIÇO DE EMAIL
+const { initEmail, enviarEmail, templateTPC, templateFalta, templateNota } = require('./emailService');
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 
@@ -28,7 +31,6 @@ let db;
 // ===== FUNÇÃO PARA INICIALIZAR BANCO =====
 async function initDatabase() {
   try {
-    // ✅ CORREÇÃO PARA RENDER: usar DB_PATH se definido
     let dbPath;
 
     if (process.env.DB_PATH) {
@@ -175,6 +177,17 @@ async function initDatabase() {
         FOREIGN KEY (turma_id) REFERENCES turmas(id) ON DELETE CASCADE
       );
 
+      CREATE TABLE IF NOT EXISTS notificacoes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        usuario_id INTEGER NOT NULL,
+        titulo TEXT NOT NULL,
+        mensagem TEXT NOT NULL,
+        lida BOOLEAN DEFAULT 0,
+        tipo TEXT,
+        criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+      );
+
       CREATE TABLE IF NOT EXISTS pais_alunos (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         pai_id INTEGER NOT NULL,
@@ -203,7 +216,6 @@ async function initDatabase() {
 
     console.log('✅ Tabelas criadas/verificadas com sucesso');
 
-    // Criar admin padrão
     const admin = await db.get('SELECT * FROM usuarios WHERE email = ?', ['admin@escola.com']);
     if (!admin) {
       const senhaHash = await bcrypt.hash(process.env.ADMIN_PASSWORD || 'admin123', 10);
@@ -214,7 +226,6 @@ async function initDatabase() {
       console.log('✅ Admin criado: admin@escola.com / [senha protegida]');
     }
 
-    // Criar professor padrão
     const professor = await db.get('SELECT * FROM usuarios WHERE email = ?', ['professor@escola.com']);
     if (!professor) {
       const senhaHash = await bcrypt.hash('prof123', 10);
@@ -225,7 +236,6 @@ async function initDatabase() {
       console.log('✅ Professor criado: professor@escola.com / prof123');
     }
 
-    // Criar pai padrão
     const pai = await db.get('SELECT * FROM usuarios WHERE email = ?', ['pai@escola.com']);
     if (!pai) {
       const senhaHash = await bcrypt.hash('pai123', 10);
@@ -236,7 +246,6 @@ async function initDatabase() {
       console.log('✅ Pai criado: pai@escola.com / pai123');
     }
 
-    // Criar disciplinas padrão
     const disciplinas = await db.all('SELECT * FROM disciplinas');
     if (disciplinas.length === 0) {
       await db.exec(`
@@ -251,7 +260,6 @@ async function initDatabase() {
       console.log('✅ Disciplinas padrão criadas');
     }
 
-    // Criar turmas padrão
     const turmas = await db.all('SELECT * FROM turmas');
     if (turmas.length === 0) {
       await db.exec(`
@@ -1293,6 +1301,39 @@ app.post('/api/presencas', autenticar, async (req, res) => {
           [aluno_id, turma_id, disciplina_id, data, presente ? 1 : 0]
         );
       }
+
+      // 🔔 NOTIFICAR PAIS SE FOR FALTA (in-app + email)
+      if (!presente) {
+        const alunoInfo = await db.get('SELECT nome FROM usuarios WHERE id = ?', [aluno_id]);
+        const nomeAluno = alunoInfo ? alunoInfo.nome : 'Aluno';
+
+        const pais = await db.all(`
+          SELECT u.id, u.nome, u.email 
+          FROM pais_alunos pa
+          JOIN usuarios u ON pa.pai_id = u.id
+          WHERE pa.aluno_id = ?
+        `, [aluno_id]);
+
+        const disciplinaInfo = await db.get('SELECT nome FROM disciplinas WHERE id = ?', [disciplina_id]);
+        const nomeDisciplina = disciplinaInfo ? disciplinaInfo.nome : 'N/A';
+
+        for (const pai of pais) {
+          await criarNotificacao(
+            pai.id,
+            '⚠️ Falta Registada',
+            `O(A) aluno(a) ${nomeAluno} faltou a uma aula hoje.`,
+            'falta'
+          );
+
+          if (pai.email) {
+            enviarEmail(
+              pai.email,
+              `⚠️ Falta de ${nomeAluno} - ${nomeDisciplina}`,
+              templateFalta(nomeAluno, pai.nome, nomeDisciplina, data)
+            ).catch(err => console.error('Erro email falta:', err));
+          }
+        }
+      }
     }
 
     res.json({ mensagem: 'Presenças salvas com sucesso' });
@@ -1499,6 +1540,7 @@ app.get('/api/notas/turma/:turmaId', autenticar, async (req, res) => {
   }
 });
 
+// ✅ ROTA DE NOTAS COM NOTIFICAÇÃO (ALUNOS + PAIS)
 app.post('/api/notas/lote', autenticar, async (req, res) => {
   try {
     if (req.usuario.tipo !== 'professor' && req.usuario.tipo !== 'admin') {
@@ -1511,6 +1553,7 @@ app.post('/api/notas/lote', autenticar, async (req, res) => {
       return res.status(400).json({ erro: 'Dados inválidos' });
     }
 
+    // 1. Guardar todas as notas primeiro
     for (const item of notas) {
       const { aluno_id, ACS1, ACS2, AT } = item;
 
@@ -1525,7 +1568,68 @@ app.post('/api/notas/lote', autenticar, async (req, res) => {
       }
     }
 
-    res.json({ mensagem: 'Notas salvas com sucesso' });
+    // 2. 🔔 NOTIFICAR ALUNOS E PAIS
+    const disciplinaInfo = await db.get('SELECT nome FROM disciplinas WHERE id = ?', [disciplina_id]);
+    const nomeDisciplina = disciplinaInfo ? disciplinaInfo.nome : 'N/A';
+
+    for (const item of notas) {
+      const { aluno_id, ACS1, ACS2, AT } = item;
+
+      // Calcular média
+      let media = null;
+      if (ACS1 !== null && ACS1 !== undefined && ACS1 !== '' &&
+        ACS2 !== null && ACS2 !== undefined && ACS2 !== '' &&
+        AT !== null && AT !== undefined && AT !== '') {
+        media = Math.round(((parseFloat(ACS1) * 0.3) + (parseFloat(ACS2) * 0.3) + (parseFloat(AT) * 0.4)) * 100) / 100;
+      }
+
+      const aluno = await db.get('SELECT nome, email FROM usuarios WHERE id = ?', [aluno_id]);
+      if (!aluno) continue;
+
+      // 2a. Notificação in-app para o ALUNO
+      await criarNotificacao(
+        aluno_id,
+        `📊 Notas de ${nomeDisciplina}`,
+        `As notas do ${trimestre}º Trimestre de ${nomeDisciplina} foram lançadas.${media !== null ? ` Média: ${media} valores.` : ''}`,
+        'nota'
+      );
+
+      // 2b. Email para o ALUNO
+      if (aluno.email) {
+        enviarEmail(
+          aluno.email,
+          `📊 Notas de ${nomeDisciplina} - ${trimestre}º Trimestre`,
+          templateNota(aluno.nome, nomeDisciplina, trimestre, ACS1, ACS2, AT, media)
+        ).catch(err => console.error('Erro email nota (aluno):', err));
+      }
+
+      // 2c. Notificação + email para os PAIS
+      const pais = await db.all(`
+        SELECT u.id, u.nome, u.email 
+        FROM pais_alunos pa
+        JOIN usuarios u ON pa.pai_id = u.id
+        WHERE pa.aluno_id = ?
+      `, [aluno_id]);
+
+      for (const pai of pais) {
+        await criarNotificacao(
+          pai.id,
+          `📊 Notas de ${aluno.nome} - ${nomeDisciplina}`,
+          `As notas do ${trimestre}º Trimestre de ${nomeDisciplina} foram lançadas.${media !== null ? ` Média: ${media} valores.` : ''}`,
+          'nota'
+        );
+
+        if (pai.email) {
+          enviarEmail(
+            pai.email,
+            `📊 Notas de ${aluno.nome} - ${nomeDisciplina}`,
+            templateNota(aluno.nome, nomeDisciplina, trimestre, ACS1, ACS2, AT, media)
+          ).catch(err => console.error('Erro email nota (pai):', err));
+        }
+      }
+    }
+
+    res.json({ mensagem: 'Notas salvas com sucesso e notificações enviadas' });
   } catch (error) {
     console.error('Erro ao salvar notas:', error);
     res.status(500).json({ erro: 'Erro ao salvar notas' });
@@ -1663,6 +1767,41 @@ app.get('/api/tpc/aluno/:alunoId', autenticar, async (req, res) => {
   }
 });
 
+// ===== ROTA DE TPCs COM STATUS (USADA PELO PAI E ALUNO) =====
+app.get('/api/tpc/aluno/:alunoId/status', autenticar, async (req, res) => {
+  try {
+    const { alunoId } = req.params;
+
+    const tpcs = await db.all(`
+      SELECT 
+        t.id, 
+        t.titulo, 
+        t.descricao, 
+        t.data_entrega, 
+        d.nome as disciplina_nome,
+        p.nome as professor_nome,
+        CASE 
+          WHEN te.entregue = 1 THEN 'entregue' 
+          ELSE 'pendente' 
+        END as status,
+        te.nota,
+        te.comentario
+      FROM tpc t
+      JOIN disciplinas d ON t.disciplina_id = d.id
+      JOIN usuarios p ON t.professor_id = p.id
+      JOIN matriculas m ON t.turma_id = m.turma_id
+      LEFT JOIN tpc_entregas te ON t.id = te.tpc_id AND te.aluno_id = ?
+      WHERE m.aluno_id = ? AND m.status = 'ativa'
+      ORDER BY t.data_entrega DESC
+    `, [alunoId, alunoId]);
+
+    res.json(tpcs);
+  } catch (error) {
+    console.error('Erro ao buscar TPCs com status:', error);
+    res.status(500).json({ erro: 'Erro ao buscar TPCs' });
+  }
+});
+
 app.post('/api/tpc', autenticar, async (req, res) => {
   try {
     if (req.usuario.tipo !== 'professor' && req.usuario.tipo !== 'admin') {
@@ -1680,6 +1819,37 @@ app.post('/api/tpc', autenticar, async (req, res) => {
        VALUES (?, ?, ?, ?, ?, ?)`,
       [titulo, descricao || '', disciplina_id, turma_id, req.usuario.id, data_entrega]
     );
+
+    // 🔔 NOTIFICAR ALUNOS DA TURMA (in-app + email)
+    const alunos = await db.all(
+      `SELECT u.id, u.nome, u.email 
+       FROM matriculas m
+       JOIN usuarios u ON m.aluno_id = u.id
+       WHERE m.turma_id = ? AND m.status = 'ativa' AND u.tipo = 'aluno'`,
+      [turma_id]
+    );
+
+    const disciplina = await db.get('SELECT nome FROM disciplinas WHERE id = ?', [disciplina_id]);
+    const nomeDisciplina = disciplina ? disciplina.nome : 'N/A';
+
+    for (const aluno of alunos) {
+      // Notificação in-app (sino)
+      await criarNotificacao(
+        aluno.id,
+        '📚 Novo TPC',
+        `Foi lançado o TPC: ${titulo}. Entrega até ${data_entrega}.`,
+        'tpc'
+      );
+
+      // Email (não bloqueia a resposta)
+      if (aluno.email) {
+        enviarEmail(
+          aluno.email,
+          `📚 Novo TPC de ${nomeDisciplina}: ${titulo}`,
+          templateTPC(aluno.nome, titulo, nomeDisciplina, data_entrega)
+        ).catch(err => console.error('Erro email TPC:', err));
+      }
+    }
 
     res.status(201).json({ mensagem: 'TPC criado com sucesso', id: result.lastID });
   } catch (error) {
@@ -1937,6 +2107,55 @@ app.get('/api/aluno/professores', autenticar, async (req, res) => {
   } catch (error) {
     console.error('Erro ao buscar professores do aluno:', error);
     res.status(500).json({ erro: 'Erro ao buscar professores' });
+  }
+});
+
+// ===== ROTAS DE NOTIFICAÇÕES =====
+
+async function criarNotificacao(usuarioId, titulo, mensagem, tipo = 'info') {
+  try {
+    await db.run(
+      `INSERT INTO notificacoes (usuario_id, titulo, mensagem, tipo) VALUES (?, ?, ?, ?)`,
+      [usuarioId, titulo, mensagem, tipo]
+    );
+  } catch (error) {
+    console.error('Erro ao criar notificação:', error);
+  }
+}
+
+app.get('/api/notificacoes', autenticar, async (req, res) => {
+  try {
+    const notificacoes = await db.all(`
+      SELECT * FROM notificacoes 
+      WHERE usuario_id = ? 
+      ORDER BY criado_em DESC LIMIT 20
+    `, [req.usuario.id]);
+
+    res.json(notificacoes);
+  } catch (error) {
+    console.error('Erro ao buscar notificações:', error);
+    res.status(500).json({ erro: 'Erro ao buscar notificações' });
+  }
+});
+
+app.put('/api/notificacoes/:id/lida', autenticar, async (req, res) => {
+  try {
+    await db.run(
+      'UPDATE notificacoes SET lida = 1 WHERE id = ? AND usuario_id = ?',
+      [req.params.id, req.usuario.id]
+    );
+    res.json({ mensagem: 'Notificação lida' });
+  } catch (error) {
+    res.status(500).json({ erro: 'Erro ao atualizar notificação' });
+  }
+});
+
+app.put('/api/notificacoes/todas/lidas', autenticar, async (req, res) => {
+  try {
+    await db.run('UPDATE notificacoes SET lida = 1 WHERE usuario_id = ?', [req.usuario.id]);
+    res.json({ mensagem: 'Todas as notificações lidas' });
+  } catch (error) {
+    res.status(500).json({ erro: 'Erro ao atualizar notificações' });
   }
 });
 
@@ -2255,12 +2474,15 @@ app.use((err, req, res, next) => {
 
 async function startServer() {
   await initDatabase();
+  initEmail();  // ✅ Inicializar email
 
-  // ✅ CORREÇÃO PARA RENDER: escutar em 0.0.0.0
   app.listen(PORT, '0.0.0.0', () => {
+    console.log('🎓 ============================================');
+    console.log('🎓 ESCOLA CONECTADA - Plataforma de Gestão');
+    console.log('🎓 ============================================');
     console.log(`🚀 Servidor rodando em http://0.0.0.0:${PORT}`);
     console.log('\n📋 Credenciais:');
-    console.log('  👨‍💼 Admin: admin@escola.com / admin123');
+    console.log('  👨‍💼 Admin: admin@escola.com / [senha protegida]');
     console.log('  👨‍🏫 Professor: professor@escola.com / prof123');
     console.log('  👨‍👦 Pai: pai@escola.com / pai123');
     console.log('  👨‍🎓 Aluno: joao@aluno.com / aluno123');

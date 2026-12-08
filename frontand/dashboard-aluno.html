@@ -18,6 +18,7 @@
             margin-bottom: 24px;
             box-shadow: var(--shadow);
         }
+
         .aluno-info .avatar {
             width: 64px;
             height: 64px;
@@ -30,15 +31,18 @@
             font-size: 28px;
             font-weight: 700;
         }
+
         .aluno-info .info-nome {
             font-size: 20px;
             font-weight: 700;
         }
+
         .aluno-info .info-turma {
             font-size: 14px;
             color: var(--gray-500);
             margin-top: 4px;
         }
+
         .nota-item {
             display: flex;
             justify-content: space-between;
@@ -46,15 +50,21 @@
             padding: 12px 14px;
             border-bottom: 1px solid var(--gray-100);
         }
-        .nota-item:last-child { border-bottom: none; }
+
+        .nota-item:last-child {
+            border-bottom: none;
+        }
+
         .nota-item .disciplina {
             font-weight: 600;
             font-size: 15px;
         }
+
         .nota-item .trimestre {
             font-size: 11px;
             color: var(--gray-400);
         }
+
         .nota-item .notas-detalhe {
             display: flex;
             gap: 12px;
@@ -62,19 +72,28 @@
             font-size: 13px;
             color: var(--gray-600);
         }
+
         .nota-item .notas-detalhe span {
             background: var(--gray-100);
             padding: 2px 8px;
             border-radius: 4px;
         }
+
         .nota-item .media {
             font-weight: 700;
             font-size: 20px;
             min-width: 60px;
             text-align: right;
         }
-        .media-boa { color: var(--success); }
-        .media-fraca { color: var(--danger); }
+
+        .media-boa {
+            color: var(--success);
+        }
+
+        .media-fraca {
+            color: var(--danger);
+        }
+
         .mensagem-aluno {
             padding: 12px 16px;
             background: var(--gray-50);
@@ -82,26 +101,31 @@
             border-radius: var(--radius);
             margin-bottom: 8px;
         }
+
         .mensagem-aluno .remetente {
             font-weight: 600;
             font-size: 14px;
         }
+
         .mensagem-aluno .assunto {
             font-weight: 600;
             color: var(--primary);
             font-size: 14px;
             margin-top: 2px;
         }
+
         .mensagem-aluno .conteudo {
             font-size: 14px;
             margin-top: 4px;
             color: var(--gray-600);
         }
+
         .mensagem-aluno .data {
             font-size: 12px;
             color: var(--gray-400);
             margin-top: 4px;
         }
+
         .tpc-aluno {
             padding: 12px 16px;
             border-left: 4px solid var(--warning);
@@ -109,30 +133,36 @@
             border-radius: var(--radius);
             margin-bottom: 8px;
         }
+
         .tpc-aluno .titulo {
             font-weight: 600;
             font-size: 15px;
         }
+
         .tpc-aluno .descricao {
             font-size: 14px;
             color: var(--gray-600);
             margin-top: 4px;
         }
+
         .tpc-aluno .meta {
             font-size: 12px;
             color: var(--gray-400);
             margin-top: 6px;
         }
+
         .empty-msg {
             text-align: center;
             padding: 30px 20px;
             color: var(--gray-400);
             font-size: 14px;
         }
+
         .empty-msg .icon {
             font-size: 36px;
             margin-bottom: 8px;
         }
+
         .presenca-item {
             display: flex;
             justify-content: space-between;
@@ -141,10 +171,15 @@
             border-bottom: 1px solid var(--gray-100);
             font-size: 14px;
         }
-        .presenca-item:last-child { border-bottom: none; }
+
+        .presenca-item:last-child {
+            border-bottom: none;
+        }
+
         .presenca-item .data {
             font-weight: 500;
         }
+
         .badge-presente {
             background: #dcfce7;
             color: #166534;
@@ -153,6 +188,7 @@
             font-size: 12px;
             font-weight: 600;
         }
+
         .badge-falta {
             background: #fee2e2;
             color: #991b1b;
@@ -161,6 +197,7 @@
             font-size: 12px;
             font-weight: 600;
         }
+
         .badge-entregue {
             background: #dcfce7;
             color: #166534;
@@ -169,6 +206,7 @@
             font-size: 12px;
             font-weight: 600;
         }
+
         .badge-pendente {
             background: #fef3c7;
             color: #92400e;
@@ -188,11 +226,24 @@
             <div class="logo">
                 <div class="logo-icon">📚</div>
                 <div class="logo-text">
-                    Escola Modelo
+                    Escola Conectada
                     <small>Portal do Aluno</small>
                 </div>
             </div>
             <div class="header-actions">
+                <!-- 🔔 SINO DE NOTIFICAÇÕES -->
+                <div class="notif-wrapper" onclick="toggleNotificacoes(event)">
+                    <span style="font-size: 20px;">🔔</span>
+                    <span class="notif-badge" id="notifBadge">0</span>
+                    <div class="notif-dropdown" id="notifDropdown">
+                        <div class="notif-header">
+                            <span>Notificações</span>
+                            <span onclick="marcarTodasLidas(event)">Marcar todas como lidas</span>
+                        </div>
+                        <div id="listaNotificacoes"></div>
+                    </div>
+                </div>
+
                 <div class="user-info">
                     <div class="user-avatar">A</div>
                     <div>
@@ -296,16 +347,19 @@
 
         <!-- ===== HISTÓRICO DE PRESENÇAS ===== -->
         <div class="card" style="margin-top: 24px;">
-            <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid var(--gray-100);">
+            <div class="card-header"
+                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid var(--gray-100);">
                 <h3 class="card-title" style="margin: 0;">📅 Histórico de Presenças</h3>
             </div>
 
             <!-- Filtros -->
             <div style="display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap;">
-                <select class="form-control" id="filtroDisciplinaPresenca" style="max-width: 200px;" onchange="carregarHistoricoPresencas()">
+                <select class="form-control" id="filtroDisciplinaPresenca" style="max-width: 200px;"
+                    onchange="carregarHistoricoPresencas()">
                     <option value="">Todas as Disciplinas</option>
                 </select>
-                <select class="form-control" id="filtroMesPresenca" style="max-width: 150px;" onchange="carregarHistoricoPresencas()">
+                <select class="form-control" id="filtroMesPresenca" style="max-width: 150px;"
+                    onchange="carregarHistoricoPresencas()">
                     <option value="">Todos os Meses</option>
                     <option value="01">Janeiro</option>
                     <option value="02">Fevereiro</option>
@@ -320,7 +374,8 @@
                     <option value="11">Novembro</option>
                     <option value="12">Dezembro</option>
                 </select>
-                <select class="form-control" id="filtroAnoPresenca" style="max-width: 120px;" onchange="carregarHistoricoPresencas()">
+                <select class="form-control" id="filtroAnoPresenca" style="max-width: 120px;"
+                    onchange="carregarHistoricoPresencas()">
                     <option value="">Todos os Anos</option>
                     <option value="2026" selected>2026</option>
                     <option value="2025">2025</option>
@@ -328,7 +383,8 @@
             </div>
 
             <!-- Estatísticas do Histórico -->
-            <div id="statsHistorico" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 16px; padding: 12px 16px; background: var(--gray-50); border-radius: var(--radius);">
+            <div id="statsHistorico"
+                style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 16px; padding: 12px 16px; background: var(--gray-50); border-radius: var(--radius);">
                 <div style="text-align: center;">
                     <div style="font-size: 20px; font-weight: 700; color: var(--primary);" id="histTotal">-</div>
                     <div style="font-size: 12px; color: var(--gray-500);">📊 Total</div>
@@ -360,7 +416,8 @@
                     </thead>
                     <tbody id="historicoPresencasTable">
                         <tr>
-                            <td colspan="4" class="text-center" style="color: var(--gray-400);">Sem presenças registadas</td>
+                            <td colspan="4" class="text-center" style="color: var(--gray-400);">Sem presenças registadas
+                            </td>
                         </tr>
                     </tbody>
                 </table>
