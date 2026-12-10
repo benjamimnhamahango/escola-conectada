@@ -212,6 +212,20 @@ async function initDatabase() {
         FOREIGN KEY (turma_id) REFERENCES turmas(id),
         UNIQUE(professor_id, disciplina_id, turma_id, ano_letivo)
       );
+
+      CREATE TABLE IF NOT EXISTS horarios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        turma_id INTEGER NOT NULL,
+        disciplina_id INTEGER NOT NULL,
+        professor_id INTEGER NOT NULL,
+        dia_semana TEXT NOT NULL,
+        hora_inicio TEXT NOT NULL,
+        hora_fim TEXT NOT NULL,
+        sala TEXT,
+        FOREIGN KEY (turma_id) REFERENCES turmas(id) ON DELETE CASCADE,
+        FOREIGN KEY (disciplina_id) REFERENCES disciplinas(id) ON DELETE CASCADE,
+        FOREIGN KEY (professor_id) REFERENCES usuarios(id) ON DELETE CASCADE
+      );
     `);
 
     console.log('✅ Tabelas criadas/verificadas com sucesso');
@@ -250,14 +264,21 @@ async function initDatabase() {
     if (disciplinas.length === 0) {
       await db.exec(`
         INSERT INTO disciplinas (nome, codigo, carga_horaria) VALUES 
-        ('Matemática', 'MAT101', 60),
-        ('Português', 'POR101', 60),
-        ('Ciências', 'CIE101', 60),
+        ('Agropecuária', 'AGR101', 60),
+        ('Biologia', 'BIO101', 60),
+        ('Educação Visual', 'EVI101', 60),
+        ('Empreendedorismo', 'EMP101', 60),
+        ('Filosofia', 'FIL101', 60),
+        ('Física', 'FIS101', 60),
+        ('Francês', 'FRA101', 60),
         ('História', 'HIS101', 60),
         ('Inglês', 'ING101', 60),
-        ('Educação Física', 'EDF101', 30);
+        ('Matemática', 'MAT101', 60),
+        ('Português', 'POR101', 60),
+        ('Química', 'QUI101', 60),
+        ('TIC', 'TIC101', 60);
       `);
-      console.log('✅ Disciplinas padrão criadas');
+      console.log('✅ Disciplinas do currículo moçambicano criadas (com Filosofia)');
     }
 
     const turmas = await db.all('SELECT * FROM turmas');
@@ -2156,6 +2177,82 @@ app.put('/api/notificacoes/todas/lidas', autenticar, async (req, res) => {
     res.json({ mensagem: 'Todas as notificações lidas' });
   } catch (error) {
     res.status(500).json({ erro: 'Erro ao atualizar notificações' });
+  }
+});
+
+// ===== ROTAS DE HORÁRIOS =====
+
+// Criar horário (Apenas Admin)
+app.post('/api/horarios', autenticar, async (req, res) => {
+  try {
+    if (req.usuario.tipo !== 'admin') {
+      return res.status(403).json({ erro: 'Apenas o admin pode criar horários' });
+    }
+
+    const { turma_id, disciplina_id, professor_id, dia_semana, hora_inicio, hora_fim, sala } = req.body;
+
+    if (!turma_id || !disciplina_id || !professor_id || !dia_semana || !hora_inicio || !hora_fim) {
+      return res.status(400).json({ erro: 'Preencha todos os campos obrigatórios' });
+    }
+
+    // Verificar conflito
+    const conflito = await db.get(`
+      SELECT id FROM horarios 
+      WHERE turma_id = ? AND dia_semana = ? AND (hora_inicio = ? OR hora_fim = ?)
+    `, [turma_id, dia_semana, hora_inicio, hora_fim]);
+
+    if (conflito) {
+      return res.status(400).json({ erro: 'Já existe uma aula para esta turma neste horário' });
+    }
+
+    await db.run(`
+      INSERT INTO horarios (turma_id, disciplina_id, professor_id, dia_semana, hora_inicio, hora_fim, sala)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `, [turma_id, disciplina_id, professor_id, dia_semana, hora_inicio, hora_fim, sala || '']);
+
+    res.status(201).json({ mensagem: 'Aula adicionada ao horário com sucesso' });
+  } catch (error) {
+    console.error('Erro ao criar horário:', error);
+    res.status(500).json({ erro: 'Erro ao criar horário' });
+  }
+});
+
+// Listar horário (Admin, Professor, Aluno, Pai)
+app.get('/api/horarios/turma/:turmaId', autenticar, async (req, res) => {
+  try {
+    const { turmaId } = req.params;
+
+    const horarios = await db.all(`
+      SELECT 
+        h.id, h.dia_semana, h.hora_inicio, h.hora_fim, h.sala,
+        d.nome as disciplina_nome,
+        u.nome as professor_nome
+      FROM horarios h
+      JOIN disciplinas d ON h.disciplina_id = d.id
+      JOIN usuarios u ON h.professor_id = u.id
+      WHERE h.turma_id = ?
+      ORDER BY h.hora_inicio ASC
+    `, [turmaId]);
+
+    res.json(horarios);
+  } catch (error) {
+    console.error('Erro ao buscar horário:', error);
+    res.status(500).json({ erro: 'Erro ao buscar horário' });
+  }
+});
+
+// Apagar horário (Apenas Admin)
+app.delete('/api/horarios/:id', autenticar, async (req, res) => {
+  try {
+    if (req.usuario.tipo !== 'admin') {
+      return res.status(403).json({ erro: 'Apenas o admin pode apagar horários' });
+    }
+
+    await db.run('DELETE FROM horarios WHERE id = ?', [req.params.id]);
+    res.json({ mensagem: 'Aula removida do horário' });
+  } catch (error) {
+    console.error('Erro ao remover aula:', error);
+    res.status(500).json({ erro: 'Erro ao remover aula' });
   }
 });
 
